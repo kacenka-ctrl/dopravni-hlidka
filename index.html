@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1730">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hlídka">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Dopravní hlídka</title>
+<meta name="claude:search" content="Policejní hra do mobilu pro děti na dopravní kontrolu. Hráč zastaví auto, prověří SPZ a řidiče ve vymyšleném registru, použije alkohol tester, test na drogy a radar, vybere skutečné přestupky podle českého zákona a vystaví pokutový blok. Tmavomodré rozhraní s neonově žlutými prvky, majákem a zvuky.">
+<style>
+:root{
+  --bg:#0a1730; --panel:#12244a; --panel2:#1a3266; --line:#28457f;
+  --blue:#2f6bff; --neon:#d9ff3a; --text:#f2f6ff; --muted:#a3b3d6;
+  --red:#ff4d5e; --green:#35d49a; --orange:#ffb020;
+  --r:18px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.4}
+body{padding-bottom:calc(78px + var(--safe-b))}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,select{font:inherit}
+.hidden{display:none!important}
+
+/* Maják */
+.lights{position:fixed;top:0;left:0;right:0;height:calc(6px + var(--safe-t));display:flex;z-index:50;pointer-events:none;opacity:0;transition:opacity .2s}
+.lights i{flex:1;background:#1e4dff}
+.lights.on{opacity:1}
+.lights.on i:first-child{animation:flashA .5s infinite}
+.lights.on i:last-child{animation:flashB .5s infinite}
+@keyframes flashA{0%,49%{background:#2b5bff;box-shadow:0 0 30px 12px #2b5bff}50%,100%{background:#0a1730;box-shadow:none}}
+@keyframes flashB{0%,49%{background:#0a1730;box-shadow:none}50%,100%{background:#2b5bff;box-shadow:0 0 30px 12px #2b5bff}}
+
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(10px + var(--safe-t)) 14px 8px}
+.hrow{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;flex:none}
+.htitle{flex:1;min-width:0}
+.htitle b{display:block;font-size:19px;letter-spacing:.3px}
+.htitle small{color:var(--neon);font-weight:700;font-size:12px;letter-spacing:1.5px}
+.ibtn{width:46px;height:46px;border-radius:14px;background:var(--panel);font-size:22px;display:grid;place-items:center}
+.ibtn.on{background:var(--blue);box-shadow:0 0 18px #2f6bffaa}
+.checker{height:8px;margin:10px -14px 0;background:repeating-linear-gradient(90deg,var(--neon) 0 16px,var(--blue) 16px 32px)}
+.seg{display:flex;background:var(--panel);border-radius:14px;padding:4px;margin-top:10px}
+.seg button{flex:1;padding:9px 6px;border-radius:11px;background:none;font-weight:700;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--neon);color:#10203f}
+
+main{padding:6px 14px 20px;max-width:640px;margin:0 auto}
+h2{font-size:20px;margin:18px 2px 10px}
+.card{background:var(--panel);border-radius:var(--r);padding:16px;margin:12px 0;border:1px solid var(--line)}
+.card h3{margin:0 0 12px;font-size:18px;display:flex;align-items:center;gap:10px}
+.num{width:30px;height:30px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-size:15px;flex:none}
+.num.done{background:var(--green);color:#06281b}
+.muted{color:var(--muted);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{padding:13px 16px;border-radius:14px;background:var(--blue);font-weight:700;min-height:48px}
+.btn.alt{background:var(--panel2)}
+.btn.neon{background:var(--neon);color:#10203f}
+.btn.red{background:var(--red)}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--muted);font-weight:600}
+.btn.wide{width:100%}
+.btn.small{padding:8px 12px;min-height:38px;font-size:14px}
+.inp{width:100%;padding:13px 14px;border-radius:14px;border:2px solid var(--line);background:#0c1c3d;color:var(--text);font-size:17px;outline:none}
+.inp:focus{border-color:var(--neon)}
+.inp.plate{text-transform:uppercase;font-weight:800;letter-spacing:2px;font-size:20px}
+label.lb{display:block;font-size:13px;color:var(--muted);margin:10px 2px 5px;font-weight:600}
+
+/* Start */
+.start{text-align:center;padding:30px 10px}
+.bigstop{width:220px;height:220px;border-radius:50%;margin:10px auto 18px;display:grid;place-items:center;font-weight:900;font-size:22px;line-height:1.15;color:#10203f;background:radial-gradient(circle at 35% 30%,#f4ff9a,var(--neon) 60%,#a9cc10);box-shadow:0 0 0 10px #d9ff3a22,0 0 0 22px #d9ff3a11,0 12px 30px #0008;animation:pulse 2s infinite}
+.bigstop span{font-size:54px;display:block;margin-bottom:4px}
+@keyframes pulse{50%{box-shadow:0 0 0 16px #d9ff3a2a,0 0 0 32px #d9ff3a0d,0 12px 30px #0008}}
+
+/* Plate */
+.plate{display:inline-flex;align-items:stretch;border:3px solid #111;border-radius:8px;background:#fff;color:#111;font-weight:900;font-size:26px;letter-spacing:3px;overflow:hidden;font-family:"DIN Alternate","Arial Narrow",Arial,sans-serif}
+.plate .eu{background:#0b3aa8;color:#fff;font-size:12px;letter-spacing:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:3px 6px;font-weight:700}
+.plate .eu i{font-style:normal;color:#ffd400;font-size:10px;line-height:1}
+.plate .tx{padding:4px 12px}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin-top:12px;font-size:15px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600;text-align:right}
+.ok{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--orange)}
+.alert{margin-top:12px;padding:12px 14px;border-radius:14px;background:#ff4d5e22;border:2px solid var(--red);color:#ffd5da;font-weight:800;display:flex;gap:10px;align-items:center}
+.alert.blink{animation:blink 1s infinite}
+@keyframes blink{50%{background:#ff4d5e55}}
+.goodbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:#35d49a1c;border:2px solid var(--green);font-weight:700}
+.infobox{margin-top:12px;padding:12px 14px;border-radius:14px;background:#2f6bff1f;border:1px solid #2f6bff66;font-size:14px}
+
+.loading{display:flex;align-items:center;gap:12px;padding:16px 4px;color:var(--neon);font-weight:700}
+.spin{width:26px;height:26px;border:4px solid #d9ff3a33;border-top-color:var(--neon);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Points bar */
+.pts{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:6px}
+.pts i{height:12px;border-radius:3px;background:#2a3f6e}
+.pts i.f{background:var(--orange)} .pts i.f.hi{background:var(--red)}
+
+/* Tester */
+.tester{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0}
+.dev{width:170px;border-radius:26px;background:linear-gradient(#2a2f3a,#14171e);padding:14px 14px 18px;box-shadow:inset 0 2px 0 #ffffff22,0 10px 24px #0007;text-align:center}
+.screen{background:#1d2a16;color:#c8ff6a;border-radius:10px;padding:10px 6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:1px;text-shadow:0 0 8px #c8ff6a88;min-height:58px}
+.screen small{font-size:13px;display:block;letter-spacing:0;color:#9fd85a}
+.hold{position:relative;width:118px;height:118px;border-radius:50%;margin-top:14px;background:radial-gradient(circle at 40% 35%,#4c7dff,#1d3fb8);font-weight:900;font-size:15px;line-height:1.15;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.hold.green{background:radial-gradient(circle at 40% 35%,#53e3ad,#169466)}
+.hold svg{position:absolute;inset:-7px;width:132px;height:132px;transform:rotate(-90deg);pointer-events:none}
+.hold circle{fill:none;stroke:var(--neon);stroke-width:7;stroke-linecap:round}
+.hold .lbl{position:relative;pointer-events:none}
+.hold.active{transform:scale(.96)}
+.hold:not(.active) circle{opacity:0}
+.result{font-size:15px;text-align:center;margin-top:4px}
+.bigval{font-size:40px;font-weight:900;text-align:center}
+
+/* Radar */
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:10px 14px;border-radius:999px;background:var(--panel2);font-weight:700;font-size:15px;border:2px solid transparent}
+.chip.on{background:var(--neon);color:#10203f}
+.chip.sug{background:#d9ff3a14;border:2px dashed var(--neon);color:var(--neon);text-align:left;border-radius:14px;font-size:14px}
+.sign{width:74px;height:74px;border-radius:50%;background:#fff;border:9px solid #e11d2e;color:#111;display:grid;place-items:center;font-weight:900;font-size:24px;flex:none}
+.speed{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:56px;font-weight:800;color:var(--neon);text-shadow:0 0 14px #d9ff3a66;line-height:1}
+.speed small{font-size:16px;color:var(--muted);text-shadow:none}
+
+/* Offences */
+.off{background:var(--panel2);border-radius:14px;padding:12px 12px 12px 14px;margin:8px 0;display:flex;gap:10px;border-left:6px solid var(--blue)}
+.off.tc{border-left-color:var(--red)}
+.off .main{flex:1;min-width:0}
+.off b{display:block;font-size:15px}
+.off .x{width:36px;height:36px;border-radius:10px;background:#0c1c3d;font-size:18px;flex:none}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:800;margin:4px 4px 0 0;background:#0c1c3d;color:var(--muted)}
+.tag.b{background:var(--orange);color:#2a1a00}
+.tag.r{background:var(--red);color:#fff}
+.tag.n{background:var(--neon);color:#10203f}
+.pen{font-size:13.5px;color:var(--muted);margin-top:4px}
+.pen div{margin-top:2px}
+.kid{font-size:14px;margin-top:6px;color:#dbe5ff}
+
+/* Measures */
+.meas{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--panel2);margin:8px 0;border:2px solid transparent;text-align:left;width:100%}
+.meas.on{border-color:var(--neon);background:#d9ff3a14}
+.meas .ico{font-size:26px;flex:none;width:34px;text-align:center}
+.meas b{display:block}
+.box{width:26px;height:26px;border-radius:8px;border:2px solid var(--muted);flex:none;display:grid;place-items:center;font-weight:900}
+.meas.on .box{background:var(--neon);border-color:var(--neon);color:#10203f}
+
+/* Range */
+input[type=range]{width:100%;accent-color:var(--neon);height:36px}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--panel2);margin:8px 0;width:100%;text-align:left;border:2px solid transparent}
+.radio.on{border-color:var(--neon)}
+.radio .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--muted);flex:none;margin-top:1px}
+.radio.on .dot{border:7px solid var(--neon)}
+.radio b,.radio .muted,.meas .muted{display:block}
+
+/* Tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#0d1d3ef2;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 6px calc(6px + var(--safe-b))}
+.tabs button{flex:1;background:none;padding:6px 2px;border-radius:12px;color:var(--muted);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button span{font-size:24px;line-height:1.1}
+.tabs button.on{color:var(--neon);background:#d9ff3a12}
+
+/* Sheet & modal */
+.sheet,.modal{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.sheet .in,.modal .in{background:var(--bg);width:100%;max-width:640px;max-height:92vh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;border-top:3px solid var(--neon)}
+.sheet .hd,.modal .hd{padding:14px 16px 10px;display:flex;align-items:center;gap:10px}
+.sheet .hd b,.modal .hd b{flex:1;font-size:18px}
+.sheet .bd,.modal .bd{overflow:auto;padding:0 16px 16px;-webkit-overflow-scrolling:touch}
+.modal .bd .row{padding-bottom:calc(10px + var(--safe-b))}
+.sheet .ft{padding:10px 16px calc(12px + var(--safe-b));border-top:1px solid var(--line)}
+.pick{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--panel);margin:7px 0;width:100%;text-align:left;border:2px solid transparent}
+.pick.on{border-color:var(--neon);background:#d9ff3a12}
+.catttl{margin:16px 2px 4px;font-weight:800;color:var(--neon);font-size:14px;letter-spacing:.5px}
+.hscroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.hscroll .chip{white-space:nowrap;font-size:14px;padding:8px 12px}
+
+/* Receipt */
+.receipt{background:#fffdf4;color:#1a1a1a;border-radius:6px;padding:18px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;position:relative;margin:4px 0 14px;box-shadow:0 8px 24px #0006}
+.receipt:before,.receipt:after{content:"";position:absolute;left:0;right:0;height:10px;background:radial-gradient(circle at 5px 0,transparent 5px,#fffdf4 5.5px) repeat-x;background-size:10px 10px}
+.receipt:before{top:-9px;transform:rotate(180deg)}
+.receipt:after{bottom:-9px}
+.receipt h4{text-align:center;margin:0 0 2px;font-size:17px;letter-spacing:1px}
+.receipt .c{text-align:center}
+.receipt hr{border:0;border-top:2px dashed #999;margin:10px 0}
+.receipt .ln{display:flex;justify-content:space-between;gap:10px}
+.receipt .ln span:last-child{text-align:right;font-weight:700}
+.receipt .tot{font-size:18px;font-weight:900}
+.stamp{display:inline-block;border:3px solid #1d4ed8;color:#1d4ed8;padding:4px 10px;border-radius:8px;transform:rotate(-8deg);font-weight:900;letter-spacing:1px;margin-top:8px}
+.stamp.red{border-color:#d11a2a;color:#d11a2a}
+
+/* Badge */
+.badge{border-radius:20px;padding:16px;background:linear-gradient(135deg,#1b3a80,#0f2252 60%,#0b1a40);border:2px solid #3a5db0;position:relative;overflow:hidden;box-shadow:0 12px 30px #0007}
+.badge:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(#d9ff3a33,transparent 70%)}
+.badge .top{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:1px;font-size:13px;color:var(--neon)}
+.badge .body{display:flex;gap:14px;margin-top:14px;position:relative;z-index:1}
+.photo{width:96px;height:120px;border-radius:12px;background:#0b1a40;border:2px solid #3a5db0;display:grid;place-items:center;font-size:44px;overflow:hidden;flex:none}
+.photo img{width:100%;height:100%;object-fit:cover}
+.badge .nm{font-size:20px;font-weight:900;line-height:1.15}
+.badge .rk{color:var(--neon);font-weight:700;font-size:14px;margin-top:3px}
+.badge .sm{font-size:13px;color:#c4d2f5;margin-top:8px}
+.badge .no{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:3px;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--panel);border-radius:14px;padding:12px 8px;text-align:center;border:1px solid var(--line)}
+.stat b{display:block;font-size:20px;color:var(--neon)}
+.stat span{font-size:12px;color:var(--muted)}
+
+details.cat{background:var(--panel);border-radius:14px;margin:8px 0;border:1px solid var(--line)}
+details.cat>summary{list-style:none;padding:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+details.cat>summary::-webkit-details-marker{display:none}
+details.cat>summary:after{content:"▾";color:var(--neon)}
+details.cat[open]>summary:after{content:"▴"}
+details.cat .inner{padding:0 10px 10px}
+
+.hist{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.hist .ic{font-size:28px}
+.hist .m{flex:1;min-width:0}
+
+#toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:var(--neon);color:#10203f;font-weight:800;padding:11px 18px;border-radius:14px;opacity:0;transition:.25s;z-index:80;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.foot{color:var(--muted);font-size:12.5px;margin:20px 4px;text-align:center}
+</style>
+</head>
+<body>
+<div id="lights" class="lights"><i></i><i></i></div>
+
+<header>
+  <div class="hrow">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 56 12v18c0 15-10 26-24 31C18 56 8 45 8 30V12z" fill="#2f6bff" stroke="#d9ff3a" stroke-width="3"/><path d="m32 16 4.4 9 9.9 1.4-7.2 7 1.7 9.8L32 38.6l-8.8 4.6 1.7-9.8-7.2-7 9.9-1.4z" fill="#d9ff3a"/></svg>
+    <div class="htitle"><b>Dopravní hlídka</b><small>POLICIE · SLUŽBA</small></div>
+    <button class="ibtn" id="btnSound" aria-label="Zvuk">🔊</button>
+    <button class="ibtn" id="btnMajak" aria-label="Maják">🚨</button>
+  </div>
+  <div class="seg" id="modeSeg">
+    <button data-mode="kid">👦 Jednoduše</button>
+    <button data-mode="law">⚖️ Podle zákona</button>
+  </div>
+  <div class="checker"></div>
+</header>
+
+<main id="view"></main>
+
+<nav class="tabs">
+  <button data-tab="zasah"><span>🚔</span>Zásah</button>
+  <button data-tab="zakon"><span>📕</span>Přestupky</button>
+  <button data-tab="historie"><span>📋</span>Historie</button>
+  <button data-tab="prukaz"><span>🪪</span>Průkaz</button>
+</nav>
+
+<div id="sheet" class="sheet hidden"></div>
+<div id="modal" class="modal hidden"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============ Pomocné ============ */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kc = n => Number(n).toLocaleString("cs-CZ") + " Kč";
+const rng2txt = r => !r ? "nelze" : (r[0] === 0 ? "do " + kc(r[1]) : Number(r[0]).toLocaleString("cs-CZ") + " – " + kc(r[1]));
+const mon = r => r ? `${r[0]}–${r[1]} měsíců` : "";
+const fmtD = d => `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+const fmtT = d => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function hashStr(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^= h >>> 16) >>> 0; }; }
+function rng(seed) { let a = hashStr(seed)(); return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+/* ============ Zvuky (syntetizované, žádné soubory) ============ */
+const S = {
+  ctx: null, siren: null, holdOsc: null,
+  on() { return settings.sound; },
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+  tone(f, dur, type = "sine", vol = .12, delay = 0) {
+    if (!this.on() || !this.init()) return;
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+  },
+  beep() { this.tone(1500, .07, "square", .05); },
+  ok() { this.tone(880, .12, "sine", .15); this.tone(1320, .18, "sine", .15, .12); },
+  bad() { this.tone(330, .22, "sawtooth", .1); this.tone(250, .3, "sawtooth", .1, .22); },
+  scan() { for (let i = 0; i < 4; i++) this.tone(600 + i * 250, .06, "square", .04, i * .09); },
+  stamp() {
+    if (!this.on() || !this.init()) return;
+    const c = this.ctx, b = c.createBuffer(1, c.sampleRate * .18, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = "lowpass"; f.frequency.value = 900; g.gain.value = .6; s.buffer = b; s.connect(f).connect(g).connect(c.destination); s.start();
+  },
+  sirenStart(sec = 10) {
+    if (!this.on() || !this.init()) return;
+    this.sirenStop();
+    const c = this.ctx, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    o.type = "square"; f.type = "lowpass"; f.frequency.value = 1800; g.gain.value = .07;
+    for (let i = 0; i < sec / .55; i++) o.frequency.setValueAtTime(i % 2 ? 650 : 920, t + i * .55);
+    o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(t + sec);
+    this.siren = o;
+  },
+  sirenStop() { try { this.siren && this.siren.stop(); } catch (e) {} this.siren = null; },
+  holdStart(freq = 1050) {
+    if (!this.on() || !this.init()) return;
+    this.holdStop();
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.value = freq; g.gain.value = .05; o.connect(g).connect(c.destination); o.start();
+    this.holdOsc = o;
+  },
+  holdStop() { try { this.holdOsc && this.holdOsc.stop(); } catch (e) {} this.holdOsc = null; }
+};
+
+/* ============ Data: přestupky a trestné činy ============ */
+const L361 = "zákona č. 361/2000 Sb., o silničním provozu";
+const L40 = "zákona č. 40/2009 Sb., trestní zákoník";
+const CATS = {
+  alk: "🍺 Alkohol a drogy", ry: "⚡ Rychlost", pr: "🚦 Křižovatky, chodci, předjíždění", vo: "🚗 Ve voze",
+  do: "🪪 Doklady a řidičák", vz: "🔧 Stav vozidla", pa: "🅿️ Parkování a ostatní", ne: "💥 Dopravní nehoda", tc: "⚖️ Trestné činy"
+};
+const OFF = [
+  { id: "alk1", cat: "alk", name: "Jízda pod vlivem alkoholu (do 0,3 ‰)", law: "§ 5 odst. 2 písm. b) a § 125c odst. 1 písm. b) " + L361, kid: "Řidič v Česku nesmí vypít ani kapku alkoholu. I trocha zpomalí reakce a řidič pak brzdí pozdě.", misto: null, spravni: [7000, 25000], body: 0, zakaz: [6, 18] },
+  { id: "alk2", cat: "alk", name: "Jízda pod vlivem alkoholu (nad 0,3 ‰)", law: "§ 5 odst. 2 písm. b) a § 125c odst. 1 písm. b) " + L361, kid: "Víc alkoholu znamená horší reakce i odhad. Řidič může přehlédnout chodce nebo červenou.", misto: null, spravni: [7000, 25000], body: 6, zakaz: [6, 18] },
+  { id: "alk3", cat: "alk", name: "Jízda pod vlivem jiné návykové látky (drogy)", law: "§ 5 odst. 2 písm. b) a § 125c odst. 1 písm. b) " + L361, kid: "Drogy mění, jak člověk vidí a přemýšlí. Za volantem jsou stejně nebezpečné jako alkohol.", misto: null, spravni: [7000, 25000], body: 6, zakaz: [6, 18] },
+  { id: "alk4", cat: "alk", name: "Odmítnutí dechové zkoušky nebo testu na drogy", law: "§ 125c odst. 1 písm. d) " + L361, kid: "Kdo odmítne foukat, dostane ještě přísnější trest, než kdyby foukl. Odmítnutí se nevyplatí.", misto: null, spravni: [25000, 75000], body: 6, zakaz: [18, 36] },
+
+  { id: "ry1", cat: "ry", name: "Překročení rychlosti o méně než 10 km/h", law: "§ 18 a § 125c odst. 1 písm. f) " + L361, kid: "Jen o kousek rychleji, než se smí. Policista může dát jen domluvu nebo malou pokutu.", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+  { id: "ry2", cat: "ry", name: "Překročení rychlosti o 10 km/h a více", law: "§ 18 a § 125c odst. 1 písm. f) " + L361, kid: "Čím rychleji auto jede, tím delší dráhu potřebuje, aby zastavilo.", misto: [1500, 2000], spravni: [2000, 5000], body: 2 },
+  { id: "ry3", cat: "ry", name: "Překročení rychlosti o 20 km/h v obci (o 30 km/h mimo obec) a více", law: "§ 18 a § 125c odst. 1 písm. f) " + L361, kid: "V obci chodí děti a chodci. Rychlé auto nestihne zastavit.", misto: [2500, 3500], spravni: [4000, 10000], body: 4 },
+  { id: "ry4", cat: "ry", name: "Překročení rychlosti o 40 km/h v obci (o 50 km/h mimo obec) a více", law: "§ 18 a § 125c odst. 1 písm. f) " + L361, kid: "Hodně nebezpečná jízda. Pokutu už nedá policista na místě, rozhodne úřad a řidič může přijít o řidičák.", misto: null, spravni: [7000, 25000], body: 6, zakaz: [6, 18] },
+
+  { id: "pr1", cat: "pr", name: "Jízda na červenou nebo nezastavení na pokyn „Stůj!“", kid: "Červená znamená STOP. Kdo jede na červenou, může srazit chodce nebo jiné auto.", misto: [4500, 5500], spravni: [7000, 25000], body: 6, zakaz: [4, 6], zakazNote: "zákaz řízení hrozí, když řidič úmyslně neposlechne pokyn policisty" },
+  { id: "pr2", cat: "pr", name: "Porušení zákazu předjíždění", kid: "Předjíždět se nesmí třeba v zatáčce nebo před přechodem. Řidič nevidí, co jede proti němu.", misto: [4500, 5500], spravni: [7000, 25000], body: 6 },
+  { id: "pr3", cat: "pr", name: "Vjetí na železniční přejezd, když je to zakázáno", kid: "Když na přejezdu bliká červená, jede vlak. Vlak nedokáže rychle zastavit.", misto: [4500, 5500], spravni: [7000, 25000], body: 6 },
+  { id: "pr4", cat: "pr", name: "Otáčení, couvání nebo jízda v protisměru na dálnici", kid: "Na dálnici jezdí auta velmi rychle. Auto v protisměru je obrovské nebezpečí.", misto: [4500, 5500], spravni: [7000, 25000], body: 6 },
+  { id: "pr5", cat: "pr", name: "Nedání přednosti v jízdě", kid: "Na křižovatce musí řidič pustit toho, kdo má přednost. Jinak se auta srazí.", misto: [2500, 3500], spravni: [4000, 10000], body: 4 },
+  { id: "pr6", cat: "pr", name: "Ohrožení chodce na přechodu", kid: "Chodec na přechodu musí být v bezpečí. Řidič ho skoro srazil.", misto: [2500, 3500], spravni: [4000, 10000], body: 6 },
+  { id: "pr7", cat: "pr", name: "Omezení chodce na přechodu", kid: "Řidič nepustil chodce včas a chodec musel zastavit nebo uhnout.", misto: [2500, 3500], spravni: [4000, 10000], body: 4 },
+  { id: "pr8", cat: "pr", name: "Nezastavení vozidla před přechodem pro chodce", kid: "Když chodec potřebuje přejít, musí auto před přechodem zastavit.", misto: [2500, 3500], spravni: [4000, 10000], body: 2 },
+  { id: "pr9", cat: "pr", name: "Ohrožení při přejíždění z jízdního pruhu do pruhu", kid: "Před přejetím do jiného pruhu se řidič musí podívat do zrcátka a dát blinkr.", misto: [1500, 2000], spravni: [2000, 5000], body: 4 },
+
+  { id: "vo1", cat: "vo", name: "Držení telefonu nebo jiného zařízení za jízdy", law: "§ 7 a § 125c " + L361, kid: "Kdo se dívá do mobilu, nedívá se na silnici. I dvě vteřiny jsou moc.", misto: [2500, 3500], spravni: [4000, 10000], body: 4 },
+  { id: "vo2", cat: "vo", name: "Řidič bez bezpečnostního pásu / dítě bez autosedačky", law: "§ 6 a § 125c " + L361, kid: "Pás tě při nárazu udrží v sedačce. Malé děti musí mít autosedačku.", misto: [1500, 2000], spravni: [2000, 5000], body: 4 },
+  { id: "vo3", cat: "vo", name: "Spolujezdec bez bezpečnostního pásu", kid: "Připoutat se musí každý v autě, i vzadu.", misto: [1500, 2000], spravni: [2000, 5000], body: 0 },
+  { id: "vo4", cat: "vo", name: "Jízda na motocyklu nebo mopedu bez ochranné přilby", kid: "Přilba chrání hlavu, když motorkář spadne.", misto: [1500, 2000], spravni: [2000, 5000], body: 4 },
+  { id: "vo5", cat: "vo", name: "Vyhazování věcí z vozidla za jízdy", kid: "Věc vyhozená z auta může trefit jiné auto nebo člověka. A je to nepořádek.", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+
+  { id: "do1", cat: "do", name: "Řidič nemá u sebe doklady", kid: "Řidič musí mít u sebe řidičák a doklad od auta (malý techničák).", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+  { id: "do2", cat: "do", name: "Řízení bez řidičského oprávnění", kid: "Řídit smí jen ten, kdo udělal autoškolu a má řidičák.", misto: null, spravni: [25000, 75000], body: 4, zakaz: [18, 36] },
+  { id: "do3", cat: "do", name: "Jízda se zadrženým řidičským průkazem", kid: "Policie mu už řidičák vzala, a on stejně jede dál.", misto: null, spravni: [7000, 25000], body: 4, zakaz: [6, 18] },
+
+  { id: "vz1", cat: "vz", name: "Jízda s vozidlem bez platné technické kontroly (STK)", kid: "Na STK se kontroluje, jestli auto dobře brzdí a svítí. Musí se tam jezdit pravidelně.", misto: [0, 1500], spravni: [2000, 5000], body: 0 },
+  { id: "vz2", cat: "vz", name: "Jízda technicky nezpůsobilým vozidlem (nebezpečná závada)", kid: "Auto se špatnými brzdami nebo sjetými pneumatikami může snadno způsobit nehodu.", misto: [2500, 3500], spravni: [4000, 10000], body: 6 },
+  { id: "vz3", cat: "vz", name: "Provozování vozidla bez povinného ručení", law: "zákona č. 168/1999 Sb., o pojištění odpovědnosti z provozu vozidla", kid: "Povinné ručení zaplatí škodu, když řidič někoho nabourá. Každé auto ho musí mít.", misto: null, spravni: [0, 40000], body: 0, note: "navíc platba do Garančního fondu" },
+  { id: "vz4", cat: "vz", name: "Jízda bez registrační značky nebo se zakrytou značkou", kid: "Podle SPZ policie pozná, čí je auto. Schovávat ji se nesmí.", misto: null, spravni: [4000, 10000], body: 0, zakaz: [6, 18] },
+  { id: "vz5", cat: "vz", name: "Nerozsvícená světla", kid: "Auto musí svítit i ve dne, aby ho ostatní dobře viděli.", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+  { id: "vz6", cat: "vz", name: "Antiradar ve vozidle", kid: "Antiradar je přístroj, který ruší policejní radar. Je zakázaný.", misto: null, spravni: [7000, 25000], body: 0, zakaz: [4, 6] },
+
+  { id: "pa1", cat: "pa", name: "Špatné parkování / porušení zákazu zastavení nebo stání", kid: "Špatně zaparkované auto může překážet hasičům, sanitce nebo chodcům.", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+  { id: "pa2", cat: "pa", name: "Parkování na místě pro osoby se zdravotním postižením", kid: "Tato místa patří lidem, kteří špatně chodí. Nikdo jiný tam parkovat nesmí.", misto: [2500, 3500], spravni: [4000, 10000], body: 2 },
+  { id: "pa3", cat: "pa", name: "Obtěžování hlukem nebo rozstřikováním kaluží", kid: "Řidič musí dávat pozor, aby nepostříkal chodce vodou z kaluže.", misto: [0, 1500], domluva: true, spravni: [2000, 5000], body: 0 },
+
+  { id: "ne1", cat: "ne", name: "Opuštění místa dopravní nehody", kid: "Po nehodě musí řidič zůstat na místě, pomoct a počkat na policii.", misto: null, spravni: [7000, 25000], body: 4, zakaz: [4, 6] },
+  { id: "ne2", cat: "ne", name: "Neoznámení dopravní nehody policii", kid: "Některé nehody se musí vždy nahlásit policii, třeba když je někdo zraněný.", misto: [2500, 3500], spravni: [4000, 10000], body: 0 },
+
+  { id: "tc1", cat: "tc", t: "tc", name: "Ohrožení pod vlivem návykové látky", law: "§ 274 " + L40, kid: "Řidič je tak opilý nebo zdrogovaný, že vůbec nemůže řídit (u alkoholu zhruba od 1 promile). To už není přestupek, ale trestný čin.", trest: "odnětí svobody až 1 rok, peněžitý trest nebo zákaz činnosti (zákaz řízení 1–10 let)", trestKid: "až 1 rok vězení a zákaz řízení až na 10 let", body: 6 },
+  { id: "tc2", cat: "tc", t: "tc", name: "Maření výkonu úředního rozhodnutí (řízení přes zákaz)", law: "§ 337 " + L40, kid: "Řidič má zákaz řízení, a stejně jede. Neposlechl soud nebo úřad.", trest: "odnětí svobody až 2 roky", trestKid: "až 2 roky vězení", body: 4 },
+  { id: "tc3", cat: "tc", t: "tc", name: "Neposkytnutí pomoci řidičem dopravního prostředku", law: "§ 151 " + L40, kid: "Po nehodě je někdo zraněný a řidič mu nepomůže a odjede.", trest: "odnětí svobody až 3 roky nebo zákaz činnosti", trestKid: "až 3 roky vězení" },
+  { id: "tc4", cat: "tc", t: "tc", name: "Krádež (kradené vozidlo)", law: "§ 205 " + L40, kid: "Auto někdo ukradl. Krádež posoudí soud a trest je tím vyšší, čím dražší auto bylo.", trest: "podle výše škody: nad 100 000 Kč odnětí svobody 1–5 let, nad 1 000 000 Kč 2–8 let", trestKid: "podle ceny auta 1 až 8 let vězení" },
+  { id: "tc5", cat: "tc", t: "tc", name: "Neoprávněné užívání cizí věci (vyjížďka cizím autem)", law: "§ 207 " + L40, kid: "Někdo si bez dovolení „půjčil“ cizí auto, i když ho chtěl vrátit.", trest: "odnětí svobody až 2 roky, zákaz činnosti nebo propadnutí věci", trestKid: "až 2 roky vězení" },
+  { id: "tc6", cat: "tc", t: "tc", name: "Padělání a pozměnění veřejné listiny (falešný řidičák)", law: "§ 348 " + L40, kid: "Řidičák je úřední doklad. Vyrobit nebo upravit falešný je trestný čin.", trest: "odnětí svobody až 2 roky", trestKid: "až 2 roky vězení" }
+];
+OFF.forEach(o => { o.t = o.t || "p"; if (!o.law) o.law = "§ 125c " + L361; });
+const byId = id => OFF.find(o => o.id === id);
+const sev = o => (o.t === "tc" ? 1e7 : 0) + (o.spravni ? o.spravni[1] : 0) + (o.body || 0) * 1000 + (o.zakaz ? 500 : 0);
+
+const MEAS = [
+  { id: "zakazJizdy", ico: "✋", name: "Zakázat pokračovat v jízdě", kid: "Řidič dnes už s autem nesmí jet dál." },
+  { id: "zadrzetRP", ico: "🪪", name: "Zadržet řidičský průkaz", kid: "Policista vezme řidiči řidičák hned na místě, třeba při alkoholu nebo drogách." },
+  { id: "zakazRizeni", ico: "⛔", name: "Navrhnout zákaz řízení", kid: "Zákaz řízení na několik měsíců neudělí policista sám. Navrhne ho a rozhodne úřad nebo soud." },
+  { id: "zadrzetORV", ico: "📄", name: "Zadržet osvědčení o registraci (techničák)", kid: "Když je auto nebezpečné nebo bez SPZ, policista vezme jeho doklad." },
+  { id: "odtah", ico: "🚛", name: "Zajistit vozidlo (odtah)", kid: "Auto odveze odtahovka. Třeba když je kradené nebo s ním nikdo nesmí jet." },
+  { id: "krev", ico: "🩸", name: "Předvést na lékařské vyšetření", kid: "Lékař odebere krev a přesně zjistí, kolik alkoholu nebo drog řidič má." },
+  { id: "sluzebna", ico: "🚓", name: "Předvést na policejní služebnu", kid: "Řidič pojede s policisty na stanici, třeba když je hledaný nebo spáchal trestný čin." }
+];
+
+/* ============ Generátor registru (vymyšlená data) ============ */
+const KRAJE = { A: "Hlavní město Praha", S: "Středočeský kraj", C: "Jihočeský kraj", P: "Plzeňský kraj", K: "Karlovarský kraj", U: "Ústecký kraj", L: "Liberecký kraj", H: "Královéhradecký kraj", E: "Pardubický kraj", J: "Kraj Vysočina", B: "Jihomoravský kraj", M: "Olomoucký kraj", Z: "Zlínský kraj", T: "Moravskoslezský kraj" };
+const CARS = ["Škoda Octavia", "Škoda Fabia", "Škoda Superb", "Škoda Kodiaq", "Škoda Karoq", "Škoda Enyaq", "Volkswagen Golf", "Volkswagen Passat", "Hyundai i30", "Kia Ceed", "Toyota Yaris", "Toyota Corolla", "Ford Focus", "Dacia Duster", "Peugeot 208", "Renault Clio", "BMW řady 3", "Audi A4", "Tesla Model 3", "Mercedes-Benz třídy C"];
+const COLORS = ["bílá", "černá", "stříbrná", "šedá", "modrá", "červená", "zelená", "hnědá"];
+const MEN = [["Petr", "Novák"], ["Jan", "Svoboda"], ["Tomáš", "Dvořák"], ["Martin", "Černý"], ["Pavel", "Procházka"], ["Jiří", "Kučera"], ["Lukáš", "Veselý"], ["Jakub", "Horák"], ["Michal", "Němec"], ["David", "Pokorný"], ["Ondřej", "Marek"], ["Karel", "Pospíšil"], ["Josef", "Hájek"], ["Filip", "Král"]];
+const WOMEN = [["Jana", "Nováková"], ["Eva", "Svobodová"], ["Lucie", "Dvořáková"], ["Petra", "Černá"], ["Tereza", "Procházková"], ["Kateřina", "Kučerová"], ["Martina", "Veselá"], ["Lenka", "Horáková"], ["Veronika", "Němcová"], ["Hana", "Pokorná"], ["Barbora", "Marková"], ["Klára", "Králová"]];
+const PL = "ABCDEFHJKLMNPRSTUVXYZ";
+const KR = "ASCPKULHEJBMZT";
+function randomPlate() {
+  const r = Math.random;
+  const mid = r() < .5 ? PL[Math.floor(r() * PL.length)] : String(Math.floor(r() * 10));
+  return `${1 + Math.floor(r() * 9)}${KR[Math.floor(r() * KR.length)]}${mid} ${String(Math.floor(r() * 10000)).padStart(4, "0")}`;
+}
+const normPlate = s => String(s || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+const showPlate = p => p.length > 3 ? p.slice(0, 3) + " " + p.slice(3) : p;
+function personFrom(r, forced) {
+  const w = r() < .45, pair = pick(r, w ? WOMEN : MEN);
+  return { name: forced || pair.join(" "), female: w };
+}
+function lustraceVozidla(plateRaw) {
+  const p = normPlate(plateRaw), r = rng("car:" + p), today = new Date();
+  const stk = new Date(today.getTime() + (Math.floor(r() * 900) - 160) * 864e5);
+  const year = 2006 + Math.floor(r() * 20);
+  const owner = personFrom(r);
+  const stolen = r() < .09, insured = r() > .09;
+  return { plate: p, kraj: KRAJE[p[1]] || "neznámý kraj", model: pick(r, CARS), color: pick(r, COLORS), year, owner: owner.name, stk: stk.getTime(), stkOk: stk > today, insured, stolen };
+}
+function lustraceOsoby(nameRaw) {
+  const name = String(nameRaw || "").trim();
+  const seed = name || ("rnd" + Math.random());
+  const r = rng("person:" + seed.toLowerCase());
+  const p = personFrom(r, name || null);
+  const age = 18 + Math.floor(r() * 62), born = new Date(new Date().getFullYear() - age, Math.floor(r() * 12), 1 + Math.floor(r() * 28));
+  const rp = pick(r, ["EA", "EB", "EC", "ED", "EE", "EF", "EG", "EH", "EJ", "EK"]) + " " + String(100000 + Math.floor(r() * 900000));
+  const skup = pick(r, ["B", "B", "B", "AM, B", "A, B", "B, C", "B, BE"]);
+  const x = r();
+  const status = x < .05 ? "bezRP" : x < .12 ? "zakaz" : "ok";
+  const ptsTable = [0, 0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 6, 6, 8, 10];
+  const body = status === "bezRP" ? 0 : pick(r, ptsTable);
+  const wanted = r() < .05;
+  const zakazDo = new Date(Date.now() + (60 + Math.floor(r() * 500)) * 864e5);
+  const female = name ? /(á|ová|ská|cká)$/i.test(name.split(/\s+/).pop()) : p.female;
+  return { name: p.name, female, born: born.getTime(), age, rp: status === "bezRP" ? "—" : rp, skup: status === "bezRP" ? "—" : skup, status, body, wanted, zakazDo: zakazDo.getTime() };
+}
+
+/* ============ Stav ============ */
+let settings = Object.assign({ mode: "kid", sound: true }, store.get("hlidka.settings", {}));
+let badge = store.get("hlidka.badge", null);
+let history = store.get("hlidka.history", []);
+let Z = store.get("hlidka.active", null);
+let tab = Z ? "zasah" : "zasah";
+const saveZ = () => store.set("hlidka.active", Z);
+const saveSettings = () => store.set("hlidka.settings", settings);
+if (!badge) { badge = { rank: "strážmistr", first: "", last: "", no: String(100000 + Math.floor(Math.random() * 900000)), unit: "Dopravní inspektorát", photo: "" }; }
+
+function newZasah() {
+  Z = { id: Date.now(), start: Date.now(), place: "", car: null, driver: null, alc: null, drug: null, radar: { limit: 50, obec: true, speed: null }, offences: [], measures: [], decision: null, fine: null, loading: null };
+  saveZ();
+}
+
+/* ============ Logika návrhů ============ */
+function suggestions() {
+  if (!Z) return [];
+  const s = [];
+  const c = Z.car, d = Z.driver;
+  if (c) {
+    if (!c.stkOk) s.push(["vz1", "STK propadla"]);
+    if (!c.insured) s.push(["vz3", "chybí povinné ručení"]);
+    if (c.stolen) s.push(["tc4", "vozidlo je hledané jako kradené"]);
+  }
+  if (d) {
+    if (d.status === "bezRP") s.push(["do2", "řidič nemá řidičák"]);
+    if (d.status === "zakaz") s.push(["tc2", "řidič má zákaz řízení"]);
+  }
+  if (Z.alc) {
+    if (Z.alc.refused) s.push(["alk4", "odmítl foukat"]);
+    else if (Z.alc.v >= 1) s.push(["tc1", Z.alc.v.toFixed(2).replace(".", ",") + " ‰"]);
+    else if (Z.alc.v >= .3) s.push(["alk2", Z.alc.v.toFixed(2).replace(".", ",") + " ‰"]);
+    else if (Z.alc.v > 0) s.push(["alk1", Z.alc.v.toFixed(2).replace(".", ",") + " ‰"]);
+  }
+  if (Z.drug) {
+    if (Z.drug.refused) s.push(["alk4", "odmítl test na drogy"]);
+    else if (Z.drug.pos) s.push(["alk3", "test na drogy pozitivní"]);
+  }
+  const rc = radarCat();
+  if (rc && rc.id) s.push([rc.id, "radar: +" + rc.over + " km/h"]);
+  const seen = new Set();
+  return s.filter(([id]) => !Z.offences.includes(id) && !seen.has(id) && seen.add(id));
+}
+function radarCat() {
+  if (!Z || Z.radar.speed == null) return null;
+  const real = Math.max(0, Z.radar.speed - 3), over = real - Z.radar.limit;
+  let id = null;
+  if (over >= (Z.radar.obec ? 40 : 50)) id = "ry4";
+  else if (over >= (Z.radar.obec ? 20 : 30)) id = "ry3";
+  else if (over >= 10) id = "ry2";
+  else if (over >= 1) id = "ry1";
+  return { real, over, id };
+}
+function recMeasures() {
+  const r = new Set(), ids = Z.offences;
+  const has = (...a) => a.some(x => ids.includes(x));
+  if (has("alk1", "alk2", "alk3", "alk4", "tc1")) { r.add("zakazJizdy"); r.add("zadrzetRP"); }
+  if (has("tc1")) { r.add("krev"); r.add("sluzebna"); }
+  if (has("alk3")) r.add("krev");
+  if (res().zakaz) r.add("zakazRizeni");
+  if (has("tc4", "tc5")) { r.add("odtah"); r.add("sluzebna"); }
+  if (has("tc2", "do2")) { r.add("zakazJizdy"); }
+  if (has("tc2", "tc3", "tc6")) r.add("sluzebna");
+  if (has("vz2", "vz4")) { r.add("zadrzetORV"); r.add("zakazJizdy"); }
+  if (has("vz3")) r.add("zakazJizdy");
+  if (Z.driver && Z.driver.wanted) r.add("sluzebna");
+  return r;
+}
+function res() {
+  const offs = Z.offences.map(byId).filter(Boolean);
+  if (!offs.length) return { type: "ok", offs };
+  const worst = offs.slice().sort((a, b) => sev(b) - sev(a))[0];
+  const body = Math.max(0, ...offs.map(o => o.body || 0));
+  const zs = offs.filter(o => o.zakaz && o.id !== "pr1");
+  const zakaz = zs.length ? [Math.max(...zs.map(o => o.zakaz[0])), Math.max(...zs.map(o => o.zakaz[1]))] : null;
+  const tc = offs.filter(o => o.t === "tc");
+  const type = tc.length ? "tc" : offs.some(o => !o.misto) ? "urad" : "misto";
+  return { type, offs, worst, body, zakaz, tc };
+}
+
+/* ============ Vykreslení: texty přestupků ============ */
+function penHtml(o) {
+  const law = settings.mode === "law";
+  if (o.t === "tc") {
+    return law
+      ? `<div class="pen"><div>📜 ${esc(o.law)}</div><div>⚖️ Trestní sazba: ${esc(o.trest)}</div>${o.body ? `<div>🔸 Body: ${o.body}</div>` : ""}<div>👨‍⚖️ Rozhoduje soud</div></div>`
+      : `<div class="pen"><div>⚖️ Hrozí: <b style="display:inline;color:#fff">${esc(o.trestKid)}</b></div>${o.body ? `<div>🔸 ${o.body} trestné body</div>` : ""}</div>`;
+  }
+  if (law) {
+    return `<div class="pen"><div>📜 ${esc(o.law)}</div>
+      <div>💵 Příkaz na místě: ${o.misto ? rng2txt(o.misto) + (o.domluva ? " (nebo domluva)" : "") : "nelze"}</div>
+      <div>🏛️ Správní řízení: ${rng2txt(o.spravni)}${o.note ? ", " + esc(o.note) : ""}</div>
+      <div>🔸 Body: ${o.body || 0}</div>
+      ${o.zakaz ? `<div>⛔ Zákaz činnosti: ${mon(o.zakaz)}${o.zakazNote ? " – " + esc(o.zakazNote) : ""}</div>` : ""}</div>`;
+  }
+  const bits = [];
+  if (o.misto) bits.push(`pokuta na místě ${o.misto[0] ? "až " + kc(o.misto[1]) : "do " + kc(o.misto[1])}`);
+  else bits.push(`pokutu dá úřad: až ${kc(o.spravni[1])}`);
+  if (o.body) bits.push(`${o.body} ${o.body >= 5 ? "bodů" : "body"}`);
+  if (o.zakaz) bits.push(`zákaz řízení až ${o.zakaz[1]} měsíců`);
+  return `<div class="pen">💡 ${bits.join(" · ")}</div>`;
+}
+function offTags(o) {
+  return `${o.t === "tc" ? `<span class="tag r">TRESTNÝ ČIN</span>` : `<span class="tag">přestupek</span>`}${o.body ? `<span class="tag b">${o.body} b.</span>` : ""}`;
+}
+
+/* ============ Zásah ============ */
+function renderZasah() {
+  if (!Z) {
+    const total = history.length;
+    return `<div class="start">
+      ${!badge.last ? `<div class="infobox" style="text-align:left">🪪 Nejdřív si vyplň <b>služební průkaz</b> v záložce Průkaz. Tvé jméno pak bude na každém pokutovém bloku.</div>` : `<div class="muted">Ve službě: <b style="color:#fff">${esc(badge.rank)} ${esc(badge.first)} ${esc(badge.last)}</b> · č. ${esc(badge.no)}</div>`}
+      <button class="bigstop" id="btnStart"><div><span>🚨</span>ZASTAVIT<br>VOZIDLO</div></button>
+      <p class="muted">Zastav auto, prověř ho v registru, otestuj řidiče a rozhodni, co dál.</p>
+      ${total ? `<p class="muted">Dnes i dřív jsi provedl ${total} ${total === 1 ? "zásah" : total < 5 ? "zásahy" : "zásahů"}.</p>` : ""}
+    </div>`;
+  }
+  const c = Z.car, d = Z.driver;
+  const stepDone = [!!c, !!d, !!(Z.alc || Z.drug), Z.radar.speed != null, Z.offences.length > 0, Z.measures.length > 0];
+  const num = (i) => `<span class="num ${stepDone[i - 1] ? "done" : ""}">${stepDone[i - 1] ? "✓" : i}</span>`;
+  let h = `<div class="row" style="justify-content:space-between;margin-top:6px">
+      <div><b>Zásah</b> <span class="muted">· začátek ${fmtT(new Date(Z.start))}</span></div>
+      <button class="btn ghost small" id="btnCancel">Zrušit zásah</button></div>
+    <label class="lb" for="place">Místo zásahu</label>
+    <input class="inp" id="place" placeholder="např. ulice nebo obec" value="${esc(Z.place)}">`;
+
+  /* 1 Vozidlo */
+  h += `<div class="card"><h3>${num(1)} Lustrace vozidla</h3>`;
+  if (Z.loading === "car") h += `<div class="loading"><div class="spin"></div>Prověřuji v registru vozidel…</div>`;
+  else if (!c) {
+    h += `<p class="muted" style="margin-top:0">Zadej SPZ (registrační značku). Druhý znak prozradí, z jakého kraje auto je.</p>
+      <input class="inp plate" id="plateIn" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="1B2 3456">
+      <div class="row" style="margin-top:10px"><button class="btn" id="btnCar">🔎 Prověřit</button><button class="btn alt" id="btnCarRnd">🎲 Náhodné auto</button></div>`;
+  } else {
+    const stk = new Date(c.stk);
+    h += `<div class="plate"><div class="eu"><i>★★★</i>CZ</div><div class="tx">${esc(showPlate(c.plate))}</div></div>
+      <dl class="kv">
+        <dt>Kraj</dt><dd>${esc(c.kraj)}</dd>
+        <dt>Vozidlo</dt><dd>${esc(c.model)}</dd>
+        <dt>Barva · rok</dt><dd>${esc(c.color)} · ${c.year}</dd>
+        <dt>Majitel</dt><dd>${esc(c.owner)}</dd>
+        <dt>STK platná do</dt><dd class="${c.stkOk ? "ok" : "bad"}">${fmtD(stk)} ${c.stkOk ? "✓" : "✗ propadlá"}</dd>
+        <dt>Povinné ručení</dt><dd class="${c.insured ? "ok" : "bad"}">${c.insured ? "sjednáno ✓" : "CHYBÍ ✗"}</dd>
+        <dt>Pátrání</dt><dd class="${c.stolen ? "bad" : "ok"}">${c.stolen ? "HLEDANÉ" : "není hledané ✓"}</dd>
+      </dl>
+      ${c.stolen ? `<div class="alert blink">🚨 POZOR! Vozidlo je v pátrání jako KRADENÉ!</div>` : ""}
+      ${!c.stolen && c.stkOk && c.insured ? `<div class="goodbox">✅ Vozidlo je v registru v pořádku.</div>` : ""}
+      <div class="row" style="margin-top:12px"><button class="btn ghost small" id="btnCarReset">Prověřit jiné auto</button></div>`;
+  }
+  h += `</div>`;
+
+  /* 2 Řidič */
+  h += `<div class="card"><h3>${num(2)} Lustrace osoby (řidiče)</h3>`;
+  if (Z.loading === "driver") h += `<div class="loading"><div class="spin"></div>Prověřuji v registru řidičů…</div>`;
+  else if (!d) {
+    h += `<p class="muted" style="margin-top:0">Napiš jméno řidiče z občanky nebo řidičáku. Registr ukáže body, řidičské oprávnění a jestli po něm policie nepátrá.</p>
+      <input class="inp" id="nameIn" autocomplete="off" placeholder="Jméno a příjmení">
+      <div class="row" style="margin-top:10px"><button class="btn" id="btnDrv">🔎 Prověřit</button><button class="btn alt" id="btnDrvRnd">🎲 Náhodný řidič</button>${c ? `<button class="btn alt" id="btnDrvOwner">👤 Řídí majitel</button>` : ""}</div>`;
+  } else {
+    const pts = Array.from({ length: 12 }, (_, i) => `<i class="${i < d.body ? "f" + (d.body >= 8 ? " hi" : "") : ""}"></i>`).join("");
+    h += `<div class="row" style="gap:12px"><div class="photo" style="width:64px;height:76px;font-size:34px">${d.female ? "👩" : "👨"}</div>
+        <div><div style="font-size:19px;font-weight:800">${esc(d.name)}</div><div class="muted">nar. ${fmtD(new Date(d.born))} · ${d.age} let</div></div></div>
+      <dl class="kv">
+        <dt>Řidičský průkaz</dt><dd>${esc(d.rp)}</dd>
+        <dt>Skupiny</dt><dd>${esc(d.skup)}</dd>
+        <dt>Oprávnění</dt><dd class="${d.status === "ok" ? "ok" : "bad"}">${d.status === "ok" ? "platné ✓" : d.status === "zakaz" ? "ZÁKAZ ŘÍZENÍ" : "NEMÁ ŘIDIČÁK"}</dd>
+        <dt>Trestné body</dt><dd class="${d.body >= 8 ? "bad" : d.body ? "warn" : "ok"}">${d.body} z 12</dd>
+      </dl>
+      <div class="pts">${pts}</div>
+      ${d.status === "zakaz" ? `<div class="alert">⛔ Řidič má zákaz řízení až do ${fmtD(new Date(d.zakazDo))}. Přesto řídil!</div>` : ""}
+      ${d.status === "bezRP" ? `<div class="alert">🪪 Osoba nemá žádné řidičské oprávnění!</div>` : ""}
+      ${d.wanted ? `<div class="alert blink">🚨 HLEDANÁ OSOBA! Policie po řidiči pátrá. Předveď ho na služebnu.</div>` : ""}
+      ${d.status === "ok" && !d.wanted ? `<div class="goodbox">✅ Řidič smí řídit.</div>` : ""}
+      <div class="row" style="margin-top:12px"><button class="btn ghost small" id="btnDrvReset">Prověřit jinou osobu</button></div>`;
+  }
+  h += `</div>`;
+
+  /* 3 Testy */
+  h += `<div class="card"><h3>${num(3)} Dechová zkouška a test na drogy</h3>
+    <div class="tester"><div class="dev"><div class="screen" id="alcScreen">${Z.alc ? (Z.alc.refused ? "----<small>ODMÍTNUTO</small>" : Z.alc.v.toFixed(2).replace(".", ",") + "<small>‰ promile</small>") : "0,00<small>připraven</small>"}</div>
+      ${!Z.alc ? `<button class="hold" id="holdAlc"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60" pathLength="100" stroke-dasharray="0 100"/></svg><span class="lbl">DRŽ<br>a foukej</span></button>` : ""}
+    </div>`;
+  if (!Z.alc) h += `<div class="muted" style="text-align:center">Podrž tlačítko 3 vteřiny, jako když řidič fouká do přístroje.</div>
+      <button class="btn ghost small" id="btnAlcRef" style="margin-top:4px">Řidič odmítl foukat</button>`;
+  else {
+    const v = Z.alc.v;
+    const txt = Z.alc.refused ? `<span class="bad">Řidič odmítl dechovou zkoušku.</span> To je přísněji trestané, než kdyby foukl.`
+      : v === 0 ? `<span class="ok">Bez alkoholu.</span> Výborně!`
+        : v < .3 ? `<span class="warn">Řidič pil alkohol.</span> I malé množství je přestupek.`
+          : v < 1 ? `<span class="bad">Řidič je pod vlivem alkoholu.</span> Dnes už nesmí řídit.`
+            : `<span class="bad">Víc než 1 promile!</span> To je trestný čin. Řidiče předveď k lékaři na odběr krve.`;
+    h += `<div class="result">${txt}</div><button class="btn ghost small" id="btnAlcReset">Měřit znovu</button>`;
+  }
+  h += `</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">`;
+  h += `<div class="row" style="gap:14px;align-items:center">
+      ${!Z.drug ? `<button class="hold green" id="holdDrug" style="width:96px;height:96px;margin:0"><svg viewBox="0 0 132 132" style="inset:-6px;width:108px;height:108px"><circle cx="66" cy="66" r="60" pathLength="100" stroke-dasharray="0 100"/></svg><span class="lbl">DRŽ<br>test</span></button>`
+      : `<div style="font-size:46px">${Z.drug.refused ? "🚫" : Z.drug.pos ? "🔴" : "🟢"}</div>`}
+      <div style="flex:1"><b>Test na drogy ze slin</b>
+      <div class="muted">${!Z.drug ? "Řidič si dá tyčinku do pusy. Podrž tlačítko 3 vteřiny." : Z.drug.refused ? "Řidič test odmítl." : Z.drug.pos ? "<span class='bad'>POZITIVNÍ</span> – v těle je návyková látka. Lékař potvrdí odběrem krve." : "<span class='ok'>NEGATIVNÍ</span> – bez drog."}</div>
+      ${!Z.drug ? `<button class="btn ghost small" id="btnDrugRef" style="margin-top:6px">Řidič odmítl test</button>` : `<button class="btn ghost small" id="btnDrugReset" style="margin-top:6px">Testovat znovu</button>`}</div></div>`;
+  h += `</div>`;
+
+  /* 4 Radar */
+  const rc = radarCat();
+  h += `<div class="card"><h3>${num(4)} Měření rychlosti radarem</h3>
+    <label class="lb">Nejvyšší povolená rychlost</label>
+    <div class="chips">${[30, 50, 70, 90, 110, 130].map(l => `<button class="chip ${Z.radar.limit === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
+    <label class="lb">Kde měříš?</label>
+    <div class="chips"><button class="chip ${Z.radar.obec ? "on" : ""}" data-obec="1">🏘️ V obci</button><button class="chip ${!Z.radar.obec ? "on" : ""}" data-obec="0">🌲 Mimo obec</button></div>
+    <div class="row" style="margin-top:16px;gap:16px"><div class="sign">${Z.radar.limit}</div>
+      <div class="speed" id="speedOut">${Z.radar.speed == null ? "---" : Z.radar.speed}<small> km/h</small></div></div>
+    <div class="row" style="margin-top:14px"><button class="btn neon" id="btnRadar">📡 Změřit</button>
+      <input class="inp" id="speedIn" type="number" inputmode="numeric" min="0" max="300" placeholder="ručně" style="width:110px">
+      <button class="btn alt" id="btnSpeedSet">OK</button></div>`;
+  if (rc) {
+    h += `<div class="infobox">Naměřeno <b>${Z.radar.speed} km/h</b>. Radar může o 3 km/h chybovat, proto se odečtou: <b>${rc.real} km/h</b>.<br>
+      ${rc.over > 0 ? `Překročení o <b class="${rc.over >= 20 ? "bad" : "warn"}">${rc.over} km/h</b>.` : `<span class="ok">Řidič jel správně ✓</span>`}</div>`;
+  }
+  h += `</div>`;
+
+  /* 5 Přestupky */
+  const sug = suggestions();
+  h += `<div class="card"><h3>${num(5)} Přestupky a trestné činy</h3>`;
+  if (sug.length) {
+    h += `<div class="muted" style="margin-bottom:6px">Podle kontroly navrhuji:</div><div class="chips" style="flex-direction:column;align-items:stretch">` +
+      sug.map(([id, why]) => `<button class="chip sug" data-addoff="${id}">＋ ${esc(byId(id).name)}<br><small style="color:var(--muted);font-weight:600">${esc(why)}</small></button>`).join("") + `</div>`;
+  }
+  if (Z.offences.length) {
+    h += Z.offences.map(id => { const o = byId(id); return `<div class="off ${o.t === "tc" ? "tc" : ""}"><div class="main"><b>${esc(o.name)}</b>${offTags(o)}${penHtml(o)}${settings.mode === "kid" ? `<div class="kid">${esc(o.kid)}</div>` : ""}</div><button class="x" data-deloff="${id}" aria-label="Odebrat">✕</button></div>`; }).join("");
+  } else if (!sug.length) h += `<p class="muted" style="margin-top:0">Zatím žádné. Když řidič nic neporušil, může jet dál.</p>`;
+  h += `<button class="btn alt wide" id="btnPick" style="margin-top:10px">📕 Vybrat přestupek ze seznamu</button></div>`;
+
+  /* 6 Opatření */
+  const rec = recMeasures(), r = res();
+  h += `<div class="card"><h3>${num(6)} Opatření na místě</h3>` +
+    MEAS.map(m => `<button class="meas ${Z.measures.includes(m.id) ? "on" : ""}" data-meas="${m.id}"><span class="box">${Z.measures.includes(m.id) ? "✓" : ""}</span><span class="ico">${m.ico}</span><span><b>${esc(m.name)}${rec.has(m.id) ? ` <span class="tag n">doporučeno</span>` : ""}</b><span class="muted">${esc(m.kid)}${m.id === "zakazRizeni" && r.zakaz ? ` Hrozí ${mon(r.zakaz)}.` : ""}</span></span></button>`).join("") + `</div>`;
+
+  /* 7 Vyřešení */
+  h += `<div class="card"><h3><span class="num">7</span> Vyřešení</h3>`;
+  const pointsAfter = d ? Math.min(12, d.body + (r.body || 0)) : null;
+  if (r.type === "ok") {
+    h += `<div class="goodbox">👍 Bez přestupku. Poděkuj řidiči a popřej mu šťastnou cestu.</div>`;
+  } else if (r.type === "tc") {
+    h += `<div class="alert">⚖️ Jde o TRESTNÝ ČIN. Případ převezme vyšetřovatel a o trestu rozhodne soud.</div>
+      <div class="infobox">Nejzávažnější: <b>${esc(r.worst.name)}</b><br>${settings.mode === "law" ? "Trestní sazba: " + esc(r.worst.trest) : "Hrozí: " + esc(r.worst.trestKid)}</div>`;
+  } else if (r.type === "urad") {
+    h += `<div class="infobox">🏛️ Tento přestupek nelze vyřešit pokutou na místě. Policista ho <b>oznámí úřadu</b> a ten rozhodne ve správním řízení.<br>
+      Hrozí pokuta ${rng2txt(r.worst.spravni)}${r.zakaz ? ` a zákaz řízení ${mon(r.zakaz)}` : ""}.</div>`;
+  } else {
+    const w = r.worst, mn = Math.max(100, w.misto[0]), mx = w.misto[1];
+    if (Z.fine == null || Z.fine < mn || Z.fine > mx) Z.fine = mn;
+    const dec = Z.decision || "pokuta";
+    h += `<p class="muted" style="margin-top:0">Řidič zaplatí pokutu na místě jen tehdy, když souhlasí. Za více přestupků najednou se trestá ten nejhorší.</p>
+      <button class="radio ${dec === "pokuta" ? "on" : ""}" data-dec="pokuta"><span class="dot"></span><span><b>Pokuta na místě</b><span class="muted">Řidič souhlasí a zaplatí hned.</span></span></button>
+      ${dec === "pokuta" ? `<div style="padding:4px 6px 10px"><div class="row" style="justify-content:space-between"><span class="muted">Výše pokuty</span><b id="fineOut" style="font-size:22px;color:var(--neon)">${kc(Z.fine)}</b></div>
+        <input type="range" id="fineRange" min="${mn}" max="${mx}" step="100" value="${Z.fine}"><div class="row muted" style="justify-content:space-between;font-size:12px"><span>${kc(mn)}</span><span>${kc(mx)}</span></div></div>` : ""}
+      ${w.domluva && r.offs.every(o => o.domluva) ? `<button class="radio ${dec === "domluva" ? "on" : ""}" data-dec="domluva"><span class="dot"></span><span><b>Domluva</b><span class="muted">U drobností stačí řidiče napomenout.</span></span></button>` : ""}
+      <button class="radio ${dec === "urad" ? "on" : ""}" data-dec="urad"><span class="dot"></span><span><b>Řidič nesouhlasí</b><span class="muted">Věc se oznámí úřadu. Pokuta tam může být ${rng2txt(w.spravni)}.</span></span></button>`;
+  }
+  if (r.body && d && d.status !== "bezRP") {
+    h += `<div class="infobox">🔸 Do registru se zapíše <b>${r.body} ${r.body >= 5 ? "bodů" : "body"}</b>. Řidič bude mít ${pointsAfter} z 12.</div>`;
+    if (pointsAfter >= 12) h += `<div class="alert">🛑 Řidič dosáhl 12 bodů! Úřad ho vyzve, aby do 5 dnů odevzdal řidičák. Nejméně 1 rok nesmí řídit.</div>`;
+  }
+  h += `<button class="btn neon wide" id="btnFinish" style="margin-top:14px;font-size:18px">🧾 Vystavit pokutový blok</button></div>`;
+  return h;
+}
+
+function bindZasah() {
+  const on = (id, ev, fn) => { const el = $(id); el && el.addEventListener(ev, fn); };
+  on("#btnStart", "click", () => { S.init(); newZasah(); majak(true); render(); });
+  if (!Z) return;
+  on("#btnCancel", "click", () => { ask("Opravdu zrušit tento zásah?", () => { Z = null; saveZ(); render(); }); });
+  on("#place", "change", e => { Z.place = e.target.value.trim(); saveZ(); });
+  const runCar = plate => {
+    const p = normPlate(plate);
+    if (p.length < 5) { toast("SPZ musí mít aspoň 5 znaků"); return; }
+    Z.loading = "car"; render(); S.scan();
+    setTimeout(() => { Z.car = lustraceVozidla(p); Z.loading = null; saveZ(); render(); Z.car.stolen ? (S.bad(), vib([200, 100, 200])) : S.ok(); }, 1300);
+  };
+  on("#btnCar", "click", () => runCar($("#plateIn").value));
+  on("#plateIn", "keydown", e => { if (e.key === "Enter") runCar(e.target.value); });
+  on("#btnCarRnd", "click", () => runCar(randomPlate()));
+  on("#btnCarReset", "click", () => { Z.car = null; saveZ(); render(); });
+  const runDrv = name => {
+    Z.loading = "driver"; render(); S.scan();
+    setTimeout(() => { Z.driver = lustraceOsoby(name); Z.loading = null; saveZ(); render(); (Z.driver.wanted || Z.driver.status !== "ok") ? (S.bad(), vib([200, 100, 200])) : S.ok(); }, 1300);
+  };
+  on("#btnDrv", "click", () => { const v = $("#nameIn").value.trim(); if (!v) { toast("Napiš jméno, nebo zvol náhodného řidiče"); return; } runDrv(v); });
+  on("#nameIn", "keydown", e => { if (e.key === "Enter" && e.target.value.trim()) runDrv(e.target.value); });
+  on("#btnDrvRnd", "click", () => runDrv(""));
+  on("#btnDrvOwner", "click", () => runDrv(Z.car.owner));
+  on("#btnDrvReset", "click", () => { Z.driver = null; saveZ(); render(); });
+
+  holdBtn($("#holdAlc"), 3000, 1050, () => {
+    const x = Math.random();
+    const v = x < .62 ? 0 : x < .76 ? .05 + Math.random() * .24 : x < .9 ? .3 + Math.random() * .69 : 1 + Math.random() * 1.6;
+    Z.alc = { v: Math.round(v * 100) / 100, refused: false }; saveZ(); render();
+    v === 0 ? S.ok() : (S.bad(), vib([150, 80, 150]));
+  }, p => { const s = $("#alcScreen"); if (s) s.innerHTML = (Math.random() * .1).toFixed(2).replace(".", ",") + "<small>měřím… " + Math.round(p * 100) + " %</small>"; },
+    () => { const s = $("#alcScreen"); if (s) s.innerHTML = "0,00<small>foukej déle!</small>"; });
+  on("#btnAlcRef", "click", () => { Z.alc = { v: 0, refused: true }; saveZ(); S.bad(); render(); });
+  on("#btnAlcReset", "click", () => { Z.alc = null; saveZ(); render(); });
+  holdBtn($("#holdDrug"), 3000, 700, () => {
+    Z.drug = { pos: Math.random() < .14, refused: false }; saveZ(); render(); Z.drug.pos ? (S.bad(), vib([150, 80, 150])) : S.ok();
+  });
+  on("#btnDrugRef", "click", () => { Z.drug = { pos: false, refused: true }; saveZ(); S.bad(); render(); });
+  on("#btnDrugReset", "click", () => { Z.drug = null; saveZ(); render(); });
+
+  $$("[data-limit]").forEach(b => b.addEventListener("click", () => { Z.radar.limit = +b.dataset.limit; if (Z.radar.limit <= 50) Z.radar.obec = true; else Z.radar.obec = false; saveZ(); render(); }));
+  $$("[data-obec]").forEach(b => b.addEventListener("click", () => { Z.radar.obec = b.dataset.obec === "1"; saveZ(); render(); }));
+  on("#btnRadar", "click", () => {
+    const L = Z.radar.limit, x = Math.random();
+    const target = Math.round(x < .45 ? L - 12 + Math.random() * 14 : x < .65 ? L + 4 + Math.random() * 9 : x < .82 ? L + 13 + Math.random() * 10 : x < .94 ? L + 25 + Math.random() * 20 : L + 45 + Math.random() * 35);
+    const out = $("#speedOut"), btn = $("#btnRadar"); btn.disabled = true; let n = 0; const t0 = performance.now();
+    const step = now => { const p = Math.min(1, (now - t0) / 1100); const v = Math.round(target * p); if (v - n >= 6 || p === 1) { S.beep(); n = v; } out.innerHTML = v + "<small> km/h</small>"; if (p < 1) requestAnimationFrame(step); else { Z.radar.speed = target; saveZ(); setTimeout(() => { render(); const rc = radarCat(); rc && rc.over >= 1 ? S.bad() : S.ok(); }, 250); } };
+    requestAnimationFrame(step);
+  });
+  on("#btnSpeedSet", "click", () => { const v = parseInt($("#speedIn").value, 10); if (isNaN(v) || v < 0 || v > 300) { toast("Zadej rychlost 0–300 km/h"); return; } Z.radar.speed = v; saveZ(); S.beep(); render(); });
+
+  $$("[data-addoff]").forEach(b => b.addEventListener("click", () => { addOff(b.dataset.addoff); }));
+  $$("[data-deloff]").forEach(b => b.addEventListener("click", () => { Z.offences = Z.offences.filter(x => x !== b.dataset.deloff); saveZ(); render(); }));
+  on("#btnPick", "click", openPicker);
+  $$("[data-meas]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.meas; Z.measures = Z.measures.includes(id) ? Z.measures.filter(x => x !== id) : [...Z.measures, id]; saveZ(); S.beep(); render(); }));
+  $$("[data-dec]").forEach(b => b.addEventListener("click", () => { Z.decision = b.dataset.dec; saveZ(); render(); }));
+  on("#fineRange", "input", e => { Z.fine = +e.target.value; $("#fineOut").textContent = kc(Z.fine); });
+  on("#fineRange", "change", saveZ);
+  on("#btnFinish", "click", finish);
+}
+function addOff(id) {
+  if (!Z.offences.includes(id)) { Z.offences.push(id); saveZ(); S.beep(); vib(30); }
+  render();
+}
+
+/* Tlačítko „drž“ */
+function holdBtn(el, ms, freq, onDone, onTick, onCancel) {
+  if (!el) return;
+  const circle = el.querySelector("circle");
+  let t0 = 0, raf = 0, active = false;
+  const stop = (done) => {
+    if (!active) return; active = false; cancelAnimationFrame(raf); S.holdStop(); el.classList.remove("active");
+    if (!done) { circle.setAttribute("stroke-dasharray", "0 100"); onCancel && onCancel(); if (!done) toast("Drž déle – celé 3 vteřiny!"); }
+  };
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / ms);
+    circle.setAttribute("stroke-dasharray", `${p * 100} 100`);
+    onTick && onTick(p);
+    if (p >= 1) { stop(true); onDone(); } else raf = requestAnimationFrame(tick);
+  };
+  el.addEventListener("pointerdown", e => { e.preventDefault(); S.init(); try { el.setPointerCapture(e.pointerId); } catch (x) {} active = true; el.classList.add("active"); t0 = performance.now(); S.holdStart(freq); vib(20); raf = requestAnimationFrame(tick); });
+  ["pointerup", "pointercancel"].forEach(ev => el.addEventListener(ev, () => stop(false)));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
+
+/* Výběr přestupků */
+let pickCat = "all", pickQ = "";
+function openPicker() {
+  const sh = $("#sheet");
+  sh.innerHTML = `<div class="in"><div class="hd"><b>Vyber přestupek</b><button class="btn neon small" id="pkDone">Hotovo</button></div>
+    <div style="padding:0 16px"><input class="inp" id="pkQ" placeholder="🔍 Hledat (např. pás, rychlost, alkohol)" value="${esc(pickQ)}">
+    <div class="hscroll" id="pkCats"></div></div>
+    <div class="bd" id="pkList"></div></div>`;
+  sh.classList.remove("hidden");
+  const cats = $("#pkCats");
+  cats.innerHTML = [["all", "Vše"], ...Object.entries(CATS)].map(([k, v]) => `<button class="chip ${pickCat === k ? "on" : ""}" data-pc="${k}">${v}</button>`).join("");
+  $$("[data-pc]", cats).forEach(b => b.addEventListener("click", () => { pickCat = b.dataset.pc; $$("[data-pc]", cats).forEach(x => x.classList.toggle("on", x === b)); listPicker(); }));
+  $("#pkQ").addEventListener("input", e => { pickQ = e.target.value; listPicker(); });
+  $("#pkDone").addEventListener("click", closeSheet);
+  sh.onclick = e => { if (e.target === sh) closeSheet(); };
+  listPicker();
+}
+const fold = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+function listPicker() {
+  const q = fold(pickQ.trim());
+  const list = OFF.filter(o => (pickCat === "all" || o.cat === pickCat) && (!q || fold(o.name + " " + o.kid + " " + o.law).includes(q)));
+  let h = "", last = "";
+  list.forEach(o => {
+    if (o.cat !== last) { h += `<div class="catttl">${CATS[o.cat]}</div>`; last = o.cat; }
+    const sel = Z.offences.includes(o.id);
+    h += `<button class="pick ${sel ? "on" : ""}" data-pk="${o.id}"><span class="box" style="${sel ? "background:var(--neon);border-color:var(--neon);color:#10203f" : ""}">${sel ? "✓" : ""}</span><span style="flex:1"><b style="display:block">${esc(o.name)}</b>${offTags(o)}${penHtml(o)}</span></button>`;
+  });
+  $("#pkList").innerHTML = h || `<p class="muted">Nic jsem nenašel.</p>`;
+  $$("[data-pk]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.pk; Z.offences = Z.offences.includes(id) ? Z.offences.filter(x => x !== id) : [...Z.offences, id]; saveZ(); S.beep(); listPicker();
+  }));
+}
+function closeSheet() { $("#sheet").classList.add("hidden"); $("#sheet").innerHTML = ""; render(); }
+
+/* Uzavření zásahu → pokutový blok */
+function finish() {
+  const r = res(), d = Z.driver;
+  let outcome, fine = 0;
+  if (r.type === "ok") outcome = "bez";
+  else if (r.type === "tc") outcome = "tc";
+  else if (r.type === "urad") outcome = "urad";
+  else { outcome = Z.decision || "pokuta"; if (outcome === "pokuta") fine = Z.fine || Math.max(100, r.worst.misto[0]); }
+  const no = `${new Date().getFullYear()}/${String(history.length + 1).padStart(5, "0")}`;
+  const item = {
+    no, date: Date.now(), start: Z.start, place: Z.place, officer: { ...badge, photo: "" },
+    car: Z.car, driver: d, alc: Z.alc, drug: Z.drug, radar: Z.radar.speed != null ? { ...Z.radar, ...radarCat() } : null,
+    offences: [...Z.offences], measures: [...Z.measures], outcome, fine, body: (d && d.status !== "bezRP") ? (r.body || 0) : 0,
+    pointsAfter: d && d.status !== "bezRP" ? Math.min(12, d.body + (r.body || 0)) : null,
+    worst: r.worst ? r.worst.id : null, zakaz: r.zakaz
+  };
+  history.unshift(item); store.set("hlidka.history", history);
+  Z = null; saveZ();
+  majak(false);
+  S.stamp(); vib([60, 40, 120]);
+  render();
+  showBlok(item);
+}
+function blokHtml(it) {
+  const offs = it.offences.map(byId).filter(Boolean), d = it.driver, c = it.car, o = it.officer || {};
+  const dt = new Date(it.date);
+  const outTxt = { bez: "BEZ ZÁVAD", pokuta: "POKUTA NA MÍSTĚ", domluva: "DOMLUVA", urad: "OZNÁMENO ÚŘADU", tc: "TRESTNÍ OZNÁMENÍ" }[it.outcome];
+  const worst = it.worst ? byId(it.worst) : null;
+  let h = `<div class="receipt"><h4>POKUTOVÝ BLOK</h4><div class="c">č. ${esc(it.no)}</div><div class="c">Dopravní hlídka</div><hr>
+    <div class="ln"><span>Datum</span><span>${fmtD(dt)} ${fmtT(dt)}</span></div>
+    ${it.place ? `<div class="ln"><span>Místo</span><span>${esc(it.place)}</span></div>` : ""}
+    <div class="ln"><span>Policista</span><span>${esc([o.rank, o.first, o.last].filter(Boolean).join(" ") || "—")}</span></div>
+    <div class="ln"><span>Služební č.</span><span>${esc(o.no || "—")}</span></div><hr>`;
+  if (c) h += `<div class="ln"><span>SPZ</span><span>${esc(showPlate(c.plate))}</span></div><div class="ln"><span>Vozidlo</span><span>${esc(c.model)}, ${esc(c.color)}</span></div>`;
+  if (d) h += `<div class="ln"><span>Řidič</span><span>${esc(d.name)}</span></div><div class="ln"><span>Řidičák</span><span>${esc(d.rp)}</span></div>`;
+  if (it.alc) h += `<div class="ln"><span>Dechová zk.</span><span>${it.alc.refused ? "odmítnuta" : it.alc.v.toFixed(2).replace(".", ",") + " ‰"}</span></div>`;
+  if (it.drug) h += `<div class="ln"><span>Test drogy</span><span>${it.drug.refused ? "odmítnut" : it.drug.pos ? "pozitivní" : "negativní"}</span></div>`;
+  if (it.radar) h += `<div class="ln"><span>Radar</span><span>${it.radar.speed} km/h (limit ${it.radar.limit})</span></div>`;
+  h += `<hr>`;
+  if (offs.length) {
+    h += `<div><b>Zjištěno:</b></div>` + offs.map(x => `<div style="margin:5px 0">• ${esc(x.name)}<br><span style="color:#555;font-size:12px">${esc(x.law)}</span></div>`).join("");
+  } else h += `<div class="c"><b>Bez přestupku 👍</b></div>`;
+  if (it.measures.length) h += `<hr><div><b>Opatření:</b></div>` + it.measures.map(m => `<div>• ${esc(MEAS.find(x => x.id === m).name)}</div>`).join("");
+  h += `<hr>`;
+  if (it.outcome === "pokuta") h += `<div class="ln tot"><span>POKUTA</span><span>${kc(it.fine)}</span></div>`;
+  if (it.outcome === "urad" && worst) h += `<div>Úřad může uložit pokutu ${rng2txt(worst.spravni)}${it.zakaz ? ` a zákaz řízení ${mon(it.zakaz)}` : ""}.</div>`;
+  if (it.outcome === "tc" && worst) h += `<div>O trestu rozhodne soud. Hrozí: ${esc(worst.trest)}.</div>`;
+  if (it.body) h += `<div class="ln"><span>Trestné body</span><span>+${it.body} (celkem ${it.pointsAfter}/12)</span></div>`;
+  if (it.pointsAfter >= 12) h += `<div style="color:#d11a2a;font-weight:800">12 bodů – řidič přichází o řidičské oprávnění!</div>`;
+  h += `<div class="c"><span class="stamp ${it.outcome === "tc" || it.outcome === "urad" ? "red" : ""}">${outTxt}</span></div>
+    <div class="c" style="margin-top:12px;font-size:11px;color:#777">Podpis policisty: ${esc(o.last || "__________")}</div></div>`;
+  return h;
+}
+function showBlok(it) {
+  const m = $("#modal");
+  m.innerHTML = `<div class="in"><div class="hd"><b>🧾 Pokutový blok</b><button class="btn alt small" id="mClose">Zavřít</button></div>
+    <div class="bd">${blokHtml(it)}<div class="row"><button class="btn alt" id="mShare">📤 Sdílet</button><button class="btn neon" id="mNew" style="flex:1">🚨 Nový zásah</button></div></div></div>`;
+  m.classList.remove("hidden");
+  m.onclick = e => { if (e.target === m) closeModal(); };
+  $("#mClose").onclick = closeModal;
+  $("#mNew").onclick = () => { closeModal(); tab = "zasah"; newZasah(); majak(true); render(); window.scrollTo(0, 0); };
+  $("#mShare").onclick = async () => {
+    const txt = `Pokutový blok č. ${it.no}\n${it.car ? "SPZ " + showPlate(it.car.plate) + "\n" : ""}${it.offences.map(id => "• " + byId(id).name).join("\n") || "Bez přestupku"}\n${it.outcome === "pokuta" ? "Pokuta: " + kc(it.fine) : ""}`;
+    try { if (!navigator.share) throw 0; await navigator.share({ title: "Pokutový blok", text: txt }); } catch (e) { if (e && e.name === "AbortError") return; try { await navigator.clipboard.writeText(txt); toast("Blok zkopírován ✓"); } catch (x) { toast("Sdílení tu nejde"); } }
+  };
+}
+function ask(text, yes) {
+  const m = $("#modal");
+  m.innerHTML = `<div class="in"><div class="hd"><b>${esc(text)}</b></div><div class="bd"><div class="row"><button class="btn alt" id="askNo" style="flex:1">Ne</button><button class="btn red" id="askYes" style="flex:1">Ano</button></div></div></div>`;
+  m.classList.remove("hidden");
+  m.onclick = e => { if (e.target === m) closeModal(); };
+  $("#askNo").onclick = closeModal;
+  $("#askYes").onclick = () => { closeModal(); yes(); };
+}
+function closeModal() { $("#modal").classList.add("hidden"); $("#modal").innerHTML = ""; }
+
+/* ============ Záložka Přestupky (učení) ============ */
+let zakQ = "";
+function renderZakon() {
+  return `<h2>📕 Přestupky a tresty</h2>
+    <input class="inp" id="zkQ" placeholder="🔍 Hledat přestupek" value="${esc(zakQ)}">
+    <details class="cat" style="margin-top:12px"><summary>🔸 Jak funguje bodový systém?</summary><div class="inner" style="padding:0 14px 14px;font-size:15px">
+      <p>Za vážnější přestupky dostane řidič <b>2, 4 nebo 6 trestných bodů</b>. Když jich nasbírá <b>12</b>, přijde o řidičák nejméně na rok. Pak musí znovu k lékaři, k psychologovi a do autoškoly na přezkoušení.</p>
+      <p>Když řidič udělá víc přestupků najednou, počítají se body jen za ten nejhorší.</p>
+      <p>Kdo rok nic neprovede, tomu se 4 body odečtou. Za další dva roky bez přestupku se odečtou další 4 a po třech letech zmizí všechny.</p>
+      <p><b>Dvakrát a dost:</b> dva přestupky za 6 bodů během 3 let znamenají ztrátu řidičáku. <b>Třikrát a dost:</b> tři přestupky za 4 body během 2 let také.</p>
+      <p><b>Přestupek</b> řeší policista nebo úřad (pokuta, body, zákaz řízení). <b>Trestný čin</b> je vážnější, rozhoduje o něm soud a může skončit i vězením.</p></div></details>
+    <div id="zkList"></div>
+    <p class="foot">Sazby podle zákona č. 361/2000 Sb. a trestního zákoníku ve znění platném v prosinci 2026 (podle přehledu BESIP, Ministerstvo dopravy). Je to hra – lustrace i řidiči jsou vymyšlení a skutečný postup policie bývá složitější.</p>`;
+}
+function listZakon() {
+  const q = fold(zakQ.trim());
+  let h = "";
+  Object.entries(CATS).forEach(([k, v]) => {
+    const list = OFF.filter(o => o.cat === k && (!q || fold(o.name + " " + o.kid + " " + o.law).includes(q)));
+    if (!list.length) return;
+    h += `<details class="cat" ${q ? "open" : ""}><summary>${v} <span class="muted" style="margin-left:auto;margin-right:8px">${list.length}</span></summary><div class="inner">` +
+      list.map(o => `<div class="off ${o.t === "tc" ? "tc" : ""}"><div class="main"><b>${esc(o.name)}</b>${offTags(o)}${penHtml(o)}<div class="kid">${esc(o.kid)}</div></div></div>`).join("") + `</div></details>`;
+  });
+  $("#zkList").innerHTML = h || `<p class="muted">Nic jsem nenašel.</p>`;
+}
+
+/* ============ Historie ============ */
+function renderHistorie() {
+  if (!history.length) return `<h2>📋 Historie zásahů</h2><div class="card muted">Zatím žádné zásahy. Vyraž do služby! 🚔</div>`;
+  const ic = { bez: "✅", pokuta: "💵", domluva: "🗣️", urad: "🏛️", tc: "⚖️" };
+  return `<h2>📋 Historie zásahů</h2>` + history.map((it, i) => {
+    const dt = new Date(it.date), offs = it.offences.length;
+    return `<button class="hist" data-h="${i}"><span class="ic">${ic[it.outcome]}</span><span class="m"><b>${it.car ? esc(showPlate(it.car.plate)) : "Bez SPZ"}${it.driver ? " · " + esc(it.driver.name) : ""}</b><div class="muted">${fmtD(dt)} ${fmtT(dt)} · ${offs ? offs + (offs === 1 ? " přestupek" : offs < 5 ? " přestupky" : " přestupků") : "bez závad"}${it.outcome === "pokuta" ? " · " + kc(it.fine) : ""}</div></span><span>›</span></button>`;
+  }).join("") + `<button class="btn ghost wide" id="btnClearH" style="margin-top:16px">🗑️ Smazat historii</button>`;
+}
+function bindHistorie() {
+  $$("[data-h]").forEach(b => b.addEventListener("click", () => showBlok(history[+b.dataset.h])));
+  const c = $("#btnClearH"); c && c.addEventListener("click", () => { ask("Smazat celou historii zásahů?", () => { history = []; store.set("hlidka.history", history); render(); }); });
+}
+
+/* ============ Průkaz ============ */
+const RANKS = ["rotný", "strážmistr", "nadstrážmistr", "podpraporčík", "praporčík", "nadpraporčík", "podporučík", "poručík", "nadporučík", "kapitán", "major", "podplukovník", "plukovník", "brigádní generál"];
+function renderPrukaz() {
+  const fines = history.filter(h => h.outcome === "pokuta").reduce((a, h) => a + h.fine, 0);
+  const pts = history.reduce((a, h) => a + (h.body || 0), 0);
+  return `<h2>🪪 Služební průkaz</h2>
+    <div class="badge"><div class="top"><svg width="26" height="26" viewBox="0 0 64 64"><path d="M32 3 56 12v18c0 15-10 26-24 31C18 56 8 45 8 30V12z" fill="#2f6bff" stroke="#d9ff3a" stroke-width="4"/><path d="m32 16 4.4 9 9.9 1.4-7.2 7 1.7 9.8L32 38.6l-8.8 4.6 1.7-9.8-7.2-7 9.9-1.4z" fill="#d9ff3a"/></svg>SLUŽEBNÍ PRŮKAZ · DOPRAVNÍ HLÍDKA</div>
+      <div class="body"><div class="photo">${badge.photo ? `<img src="${badge.photo}" alt="">` : "👮"}</div>
+      <div style="min-width:0"><div class="nm">${esc(badge.first || "Jméno")}<br>${esc(badge.last || "Příjmení")}</div><div class="rk">${esc(badge.rank)}</div>
+      <div class="sm">${esc(badge.unit)}</div><div class="sm" style="margin-top:6px">Služební číslo</div><div class="no">${esc(badge.no)}</div></div></div></div>
+    <div class="stats"><div class="stat"><b>${history.length}</b><span>zásahů</span></div><div class="stat"><b>${fines.toLocaleString("cs-CZ")}</b><span>Kč na pokutách</span></div><div class="stat"><b>${pts}</b><span>bodů rozdáno</span></div></div>
+    <div class="card"><h3>✏️ Upravit průkaz</h3>
+      <label class="lb">Hodnost</label><select class="inp" id="bRank">${RANKS.map(r => `<option ${r === badge.rank ? "selected" : ""}>${r}</option>`).join("")}</select>
+      <label class="lb">Jméno</label><input class="inp" id="bFirst" value="${esc(badge.first)}" placeholder="Jméno">
+      <label class="lb">Příjmení</label><input class="inp" id="bLast" value="${esc(badge.last)}" placeholder="Příjmení">
+      <label class="lb">Služební číslo</label><input class="inp" id="bNo" value="${esc(badge.no)}" inputmode="numeric" maxlength="8">
+      <label class="lb">Útvar</label><input class="inp" id="bUnit" value="${esc(badge.unit)}">
+      <label class="lb">Fotka</label><div class="row"><label class="btn alt" style="display:inline-flex;align-items:center">📷 Vybrat fotku<input type="file" id="bPhoto" accept="image/*" hidden></label>${badge.photo ? `<button class="btn ghost small" id="bPhotoDel">Odebrat</button>` : ""}</div>
+      <button class="btn neon wide" id="bSave" style="margin-top:16px">💾 Uložit průkaz</button>
+      <p class="muted">Průkaz i historie se ukládají jen v tomto telefonu.</p></div>`;
+}
+function bindPrukaz() {
+  $("#bSave").addEventListener("click", () => {
+    badge.rank = $("#bRank").value; badge.first = $("#bFirst").value.trim(); badge.last = $("#bLast").value.trim();
+    badge.no = $("#bNo").value.trim() || badge.no; badge.unit = $("#bUnit").value.trim() || "Dopravní inspektorát";
+    store.set("hlidka.badge", badge); S.ok(); toast("Průkaz uložen ✓"); render();
+  });
+  $("#bPhoto").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const W = 240, H = 300, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+      cv.getContext("2d").drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      badge.photo = cv.toDataURL("image/jpeg", .82); URL.revokeObjectURL(url);
+      store.set("hlidka.badge", badge); render();
+    };
+    img.src = url;
+  });
+  const del = $("#bPhotoDel"); del && del.addEventListener("click", () => { badge.photo = ""; store.set("hlidka.badge", badge); render(); });
+}
+
+/* ============ Maják, přepínače, navigace ============ */
+let majakT = 0;
+function majak(onState) {
+  const btn = $("#btnMajak"), l = $("#lights");
+  clearTimeout(majakT);
+  if (onState) { S.sirenStart(10); l.classList.add("on"); btn.classList.add("on"); majakT = setTimeout(() => majak(false), 10000); vib([100, 60, 100]); }
+  else { S.sirenStop(); l.classList.remove("on"); btn.classList.remove("on"); }
+}
+$("#btnMajak").addEventListener("click", () => { S.init(); majak(!$("#btnMajak").classList.contains("on")); });
+$("#btnSound").addEventListener("click", () => { settings.sound = !settings.sound; saveSettings(); if (!settings.sound) { S.sirenStop(); S.holdStop(); } updateChrome(); toast(settings.sound ? "Zvuk zapnut 🔊" : "Zvuk vypnut 🔇"); });
+$$("#modeSeg button").forEach(b => b.addEventListener("click", () => { settings.mode = b.dataset.mode; saveSettings(); render(); }));
+$$(".tabs button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); }));
+function updateChrome() {
+  $("#btnSound").textContent = settings.sound ? "🔊" : "🔇";
+  $$("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === settings.mode));
+  $$(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#modeSeg").classList.toggle("hidden", tab === "historie" || tab === "prukaz");
+}
+function render() {
+  const v = $("#view"), y = window.scrollY;
+  if (tab === "zasah") { v.innerHTML = renderZasah(); bindZasah(); }
+  else if (tab === "zakon") { v.innerHTML = renderZakon(); listZakon(); $("#zkQ").addEventListener("input", e => { zakQ = e.target.value; listZakon(); }); }
+  else if (tab === "historie") { v.innerHTML = renderHistorie(); bindHistorie(); }
+  else { v.innerHTML = renderPrukaz(); bindPrukaz(); }
+  updateChrome();
+  window.scrollTo(0, y);
+}
+if (Z && Z.loading) { Z.loading = null; saveZ(); }
+render();
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
